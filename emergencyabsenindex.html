@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ISJSAFETY | PT INDOSERAKO SEJAHTERA - Absensi & Cek Keselamatan Darurat</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            safety: {
+              orange: '#f97316',
+              amber: '#f59e0b',
+              dark: '#0f172a',
+            }
+          },
+          animation: {
+            'pulse-danger': 'pulseDanger 1.8s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+          },
+          keyframes: {
+            pulseDanger: {
+              '0%, 100%': { opacity: '1', boxShadow: '0 0 0 0 rgba(220, 38, 38, 0.55)' },
+              '50%': { opacity: '0.92', boxShadow: '0 0 0 8px rgba(220, 38, 38, 0)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom Radio Card Active States */
+    .status-radio:checked + label {
+      border-width: 2.5px;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.14);
+    }
+    .status-radio-safe:checked + label {
+      border-color: #16a34a;
+      background-color: #f0fdf4;
+      color: #14532d;
+    }
+    .status-radio-evac:checked + label {
+      border-color: #d97706;
+      background-color: #fffbeb;
+      color: #78350f;
+    }
+    .status-radio-help:checked + label {
+      border-color: #dc2626;
+      background-color: #fef2f2;
+      color: #7f1d1d;
+    }
+    /* Safety stripe accent */
+    .safety-stripe {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #f59e0b,
+        #f59e0b 10px,
+        #0f172a 10px,
+        #0f172a 20px
+      );
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-[55] hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="p-2.5 rounded-xl bg-red-100 text-red-600 shrink-0">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 id="confirmModalTitle" class="text-lg font-bold text-slate-900">Konfirmasi</h3>
+          <p id="confirmModalMessage" class="text-sm text-slate-600 mt-1">Apakah Anda yakin?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button id="confirmCancelBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+        <button id="confirmOkBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition shadow-sm">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Update Status Cepat -->
+  <div id="updateStatusModal" class="fixed inset-0 z-[55] hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Ubah Status Keselamatan</h3>
+        <button id="closeUpdateModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p id="updateWorkerInfo" class="text-sm font-semibold text-slate-800 bg-slate-100 border border-slate-200 rounded-xl p-3 mb-4"></p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Status Baru</label>
+          <select id="modalNewStatus" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="safe">Aman</option>
+            <option value="evacuating">Evakuasi</option>
+            <option value="help">Butuh Bantuan (Darurat!)</option>
+            <option value="unaccounted">Belum Melapor</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Lokasi / Titik Kumpul</label>
+          <input id="modalNewLocation" type="text" placeholder="Contoh: Muster Point A - Area Workshop" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Catatan Kondisi</label>
+          <textarea id="modalNewNote" rows="2" placeholder="Catatan tambahan..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button id="cancelUpdateModalBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+        <button id="saveUpdateModalBtn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 transition">Simpan Status</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pengaturan Admin: Banner Darurat -->
+  <div id="bannerSettingsModal" class="fixed inset-0 z-[55] hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 rounded-xl bg-amber-100 text-amber-700">
+            <i data-lucide="megaphone" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900">Atur Status Darurat & Instruksi</h3>
+        </div>
+        <button id="closeBannerModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Kondisi Darurat Aktif</label>
+          <select id="adminDisasterType" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500">
+            <option value="normal">Siaga Normal (Standby K3)</option>
+            <option value="gempa">Gempa Bumi</option>
+            <option value="banjir">Banjir</option>
+            <option value="kebakaran">Kebakaran</option>
+            <option value="cuaca">Cuaca Ekstrem</option>
+            <option value="evakuasi">Evakuasi Area Proyek</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Pesan Instruksi / Titik Kumpul Darurat</label>
+          <textarea id="adminDisasterMessage" rows="3" placeholder="Contoh: Segera evakuasi melalui jalur hijau menuju Titik Kumpul A (Lapangan Parkir Utama)..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button id="cancelBannerModalBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+        <button id="saveBannerModalBtn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 transition shadow-sm">Terapkan Banner</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. HEADER & BRANDING ISJSAFETY -->
+  <header class="bg-slate-900 text-white shadow-xl sticky top-0 z-40">
+    <!-- Top Safety Stripe -->
+    <div class="h-1.5 w-full safety-stripe"></div>
+
+    <!-- 2. BANNER STATUS DARURAT DINAMIS -->
+    <div id="emergencyBanner" class="bg-red-600 text-white transition-colors duration-300">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+        <div class="flex items-start sm:items-center gap-2.5">
+          <span id="bannerPulseDot" class="relative flex h-3 w-3 mt-1 sm:mt-0 shrink-0">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80"></span>
+            <span class="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
+          </span>
+          <div class="text-xs sm:text-sm leading-snug">
+            <span class="font-black tracking-wide uppercase">STATUS: <span id="activeDisasterLabel">EVAKUASI AREA PROYEK</span></span>
+            <span class="hidden sm:inline mx-1.5 text-white/60">•</span>
+            <span id="activeDisasterInstruction" class="block sm:inline font-medium text-white/95">Segera menuju Titik Kumpul (Muster Point) terdekat dan laporkan kondisi Anda melalui formulir ini.</span>
+          </div>
+        </div>
+        <button id="openBannerModalBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/25 hover:bg-black/40 border border-white/25 text-xs font-bold text-white transition self-start md:self-auto shrink-0">
+          <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+          Ubah Status (Admin)
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Branding Bar -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center shrink-0 shadow-inner">
+          <i data-lucide="hard-hat" class="w-7 h-7 text-amber-400"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-black tracking-tight leading-tight text-white">
+            ISJSAFETY <span class="text-amber-400 font-bold">|</span> PT INDOSERAKO SEJAHTERA
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-300 font-medium mt-0.5">
+            Sistem Absensi & Cek Keselamatan Darurat (Force Majeure)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <!-- Jam Real-time WIB -->
+        <div class="flex items-center gap-2.5 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2">
+          <i data-lucide="clock" class="w-4 h-4 text-amber-400 shrink-0"></i>
+          <div class="leading-tight">
+            <div id="liveClock" class="text-sm font-bold font-mono text-white tracking-wider">00:00:00 WIB</div>
+            <div id="liveDate" class="text-[11px] text-slate-400">Memuat tanggal...</div>
+          </div>
+        </div>
+        <!-- Tombol Kembali ke Linktree ISJSAFETY -->
+        <a href="https://linktr.ee/ISJSAFETY" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold transition shadow-md">
+          <i data-lucide="external-link" class="w-4 h-4"></i>
+          <span>Kembali ke Linktree ISJSAFETY</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-800">
+      <nav class="flex gap-1 overflow-x-auto no-scrollbar" aria-label="Navigasi Utama">
+        <button data-tab="absensi" class="nav-tab-btn px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-amber-400 text-amber-400 whitespace-nowrap flex items-center gap-2 transition">
+          <i data-lucide="shield-check" class="w-4 h-4"></i>
+          Absensi & Cek Keselamatan
+        </button>
+        <button data-tab="portal" class="nav-tab-btn px-4 py-3 text-xs sm:text-sm font-bold border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap flex items-center gap-2 transition">
+          <i data-lucide="layout-grid" class="w-4 h-4"></i>
+          Portal Linktree ISJSAFETY
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ================= TAB 1: ABSENSI & CEK KESELAMATAN ================= -->
+    <div id="tab-absensi" class="space-y-6">
+
+      <!-- 3. DASHBOARD STATISTIK & PRIORITAS -->
+      <section aria-label="Ringkasan Statistik Keselamatan">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <!-- Aman -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-green-200 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-green-700 uppercase tracking-wider">Aman</span>
+              <div class="p-2 rounded-xl bg-green-100 text-green-700">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-baseline justify-between">
+              <span id="statSafe" class="text-3xl font-black text-green-700">0</span>
+              <span id="statSafePct" class="text-xs font-bold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">0%</span>
+            </div>
+          </div>
+
+          <!-- Butuh Bantuan (Pulse Merah) -->
+          <div id="helpStatCard" class="bg-red-50 rounded-2xl p-4 sm:p-5 border-2 border-red-500 shadow-sm flex flex-col justify-between transition-all">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-red-700 uppercase tracking-wider">Butuh Bantuan</span>
+              <div class="p-2 rounded-xl bg-red-600 text-white">
+                <i data-lucide="siren" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-baseline justify-between">
+              <span id="statHelp" class="text-3xl font-black text-red-700">0</span>
+              <span class="text-[11px] font-black uppercase text-red-700 bg-red-100 border border-red-300 px-2 py-0.5 rounded-full">Prioritas!</span>
+            </div>
+          </div>
+
+          <!-- Evakuasi -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-amber-200 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-amber-700 uppercase tracking-wider">Evakuasi</span>
+              <div class="p-2 rounded-xl bg-amber-100 text-amber-700">
+                <i data-lucide="navigation" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-baseline justify-between">
+              <span id="statEvac" class="text-3xl font-black text-amber-600">0</span>
+              <span class="text-xs font-semibold text-amber-700">dalam proses</span>
+            </div>
+          </div>
+
+          <!-- Belum Melapor -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Belum Melapor</span>
+              <div class="p-2 rounded-xl bg-slate-100 text-slate-600">
+                <i data-lucide="user-x" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-baseline justify-between">
+              <span id="statUnaccounted" class="text-3xl font-black text-slate-700">0</span>
+              <span class="text-xs font-semibold text-slate-500">dari <span id="statTotalMini">0</span></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. FORMULIR CHECK-IN KESELAMATAN RAMAH MOBILE -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-900 text-white px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <div class="p-2 rounded-xl bg-amber-500 text-slate-950">
+              <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold">Formulir Lapor Keselamatan Pekerja</h2>
+              <p class="text-xs text-slate-300">PT Indoserako Sejahtera — Lapor cepat dalam kondisi darurat / force majeure.</p>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-950/80 border border-emerald-700 px-3 py-1 rounded-full self-start sm:self-auto">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Tersimpan Otomatis
+          </span>
+        </div>
+
+        <form id="checkinForm" class="p-5 sm:p-6 space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label for="fullName" class="block text-sm font-bold text-slate-800 mb-1.5">Nama Pekerja <span class="text-red-600">*</span></label>
+              <input id="fullName" type="text" required placeholder="Contoh: Hendra Saputra" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500" />
+            </div>
+            <div>
+              <label for="nik" class="block text-sm font-bold text-slate-800 mb-1.5">NIK / ID Karyawan <span class="text-red-600">*</span></label>
+              <input id="nik" type="text" required placeholder="Contoh: ISJ-2024-018" class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm uppercase font-mono focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500" />
+            </div>
+            <div>
+              <label for="department" class="block text-sm font-bold text-slate-800 mb-1.5">Divisi / Proyek <span class="text-red-600">*</span></label>
+              <select id="department" required class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500">
+                <option value="">-- Pilih Divisi / Proyek --</option>
+                <option value="HSE / K3">HSE / K3</option>
+                <option value="Operasional Proyek">Operasional Proyek</option>
+                <option value="Teknik & Maintenance">Teknik & Maintenance</option>
+                <option value="Logistik & Gudang">Logistik & Gudang</option>
+                <option value="HRD & GA">HRD & GA</option>
+                <option value="Keuangan & Admin">Keuangan & Admin</option>
+                <option value="Kontraktor / Mitra">Kontraktor / Mitra</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Tombol Besar Status Keselamatan -->
+          <div>
+            <label class="block text-sm font-bold text-slate-800 mb-2.5">Status Keselamatan Anda <span class="text-red-600">*</span></label>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="relative">
+                <input type="radio" id="st_safe" name="safetyStatus" value="safe" class="sr-only status-radio status-radio-safe" required />
+                <label for="st_safe" class="flex items-center gap-3.5 p-4 rounded-2xl border-2 border-slate-200 bg-white hover:bg-green-50/40 cursor-pointer transition select-none">
+                  <div class="w-12 h-12 rounded-xl bg-green-100 text-green-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="shield-check" class="w-6 h-6"></i>
+                  </div>
+                  <div>
+                    <div class="font-black text-base leading-tight">AMAN</div>
+                    <div class="text-xs text-slate-500 mt-0.5">Berada di titik kumpul / lokasi aman</div>
+                  </div>
+                </label>
+              </div>
+
+              <div class="relative">
+                <input type="radio" id="st_evac" name="safetyStatus" value="evacuating" class="sr-only status-radio status-radio-evac" />
+                <label for="st_evac" class="flex items-center gap-3.5 p-4 rounded-2xl border-2 border-slate-200 bg-white hover:bg-amber-50/40 cursor-pointer transition select-none">
+                  <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="footprints" class="w-6 h-6"></i>
+                  </div>
+                  <div>
+                    <div class="font-black text-base leading-tight">EVAKUASI</div>
+                    <div class="text-xs text-slate-500 mt-0.5">Sedang dalam perjalanan menyelamatkan diri</div>
+                  </div>
+                </label>
+              </div>
+
+              <div class="relative">
+                <input type="radio" id="st_help" name="safetyStatus" value="help" class="sr-only status-radio status-radio-help" />
+                <label for="st_help" class="flex items-center gap-3.5 p-4 rounded-2xl border-2 border-red-200 bg-red-50/50 hover:bg-red-50 cursor-pointer transition select-none">
+                  <div class="w-12 h-12 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-octagon" class="w-6 h-6"></i>
+                  </div>
+                  <div>
+                    <div class="font-black text-base text-red-700 leading-tight">BUTUH BANTUAN</div>
+                    <div class="text-xs text-red-600 mt-0.5">Darurat! Butuh evakuasi / pertolongan segera</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lokasi & GPS -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label for="locationInput" class="block text-sm font-bold text-slate-800 mb-1.5">Lokasi Terkini / Titik Kumpul <span class="text-red-600">*</span></label>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="locationInput" type="text" required placeholder="Ketik lokasi atau nama titik kumpul..." class="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                <button id="getGpsBtn" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold transition shadow-sm whitespace-nowrap shrink-0">
+                  <i data-lucide="crosshair" class="w-4 h-4"></i>
+                  <span>Deteksi GPS</span>
+                </button>
+              </div>
+              <p id="gpsStatusText" class="text-xs text-slate-500 mt-1.5">Klik Deteksi GPS untuk otomatis menyertakan tautan Google Maps.</p>
+            </div>
+
+            <div>
+              <label for="noteInput" class="block text-sm font-bold text-slate-800 mb-1.5">Catatan Kondisi (Opsional)</label>
+              <input id="noteInput" type="text" placeholder="Contoh: Bersama 4 rekan, ada 1 cedera ringan di kaki..." class="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <p class="text-xs text-slate-500 mt-1.5">Sertakan jumlah rekan bersama atau kebutuhan medis/APAR bila ada.</p>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-4 px-6 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-black text-base tracking-wide shadow-lg transition flex items-center justify-center gap-2.5">
+            <i data-lucide="send" class="w-5 h-5 text-amber-400"></i>
+            <span>KIRIM LAPORAN KESELAMATAN</span>
+          </button>
+        </form>
+
+        <!-- Post-Submit WhatsApp Action Box -->
+        <div id="postSubmitBox" class="hidden mx-5 sm:mx-6 mb-6 p-4 sm:p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-400 shadow-sm">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="flex items-start gap-3">
+              <div class="p-2.5 rounded-xl bg-emerald-600 text-white shrink-0">
+                <i data-lucide="check-check" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-emerald-950">Laporan Berhasil Tercatat di Sistem!</h3>
+                <p id="postSubmitSummary" class="text-xs sm:text-sm text-emerald-800 mt-0.5"></p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button id="sendWaBtn" type="button" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold transition shadow-md">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                <span>Kirim Laporan ke WhatsApp ISJSAFETY</span>
+              </button>
+              <button id="copyReportBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-3 rounded-xl bg-white hover:bg-slate-100 border border-emerald-300 text-emerald-900 text-sm font-bold transition">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                Salin Teks
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. REKAPITULASI REAL-TIME & EXPORT CSV -->
+      <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 sm:p-6 border-b border-slate-200 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="list-checks" class="w-5 h-5 text-amber-600"></i>
+                  Rekapitulasi Status Pekerja Real-time
+                </h2>
+                <span id="demoBadge" class="inline-flex items-center gap-1 text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-0.5 rounded-full">
+                  <i data-lucide="info" class="w-3 h-3"></i> Berisi Data Demo (Dapat Direset)
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">Menampilkan <span id="filteredCount" class="font-bold text-slate-900">0</span> dari <span id="totalCountText" class="font-bold text-slate-900">0</span> pekerja terdata.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition shadow-sm">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                Export CSV
+              </button>
+              <button id="clearAllDataBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-sm font-bold transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                Hapus Semua
+              </button>
+              <button id="resetDemoBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-sm font-bold transition">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                Reset Data Demo
+              </button>
+            </div>
+          </div>
+
+          <!-- Search & Filters -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="searchInput" type="text" placeholder="Cari Nama, NIK/ID, atau Lokasi..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <select id="filterStatus" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-medium focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="all">Semua Status</option>
+              <option value="help">Butuh Bantuan (Prioritas)</option>
+              <option value="evacuating">Evakuasi</option>
+              <option value="unaccounted">Belum Melapor</option>
+              <option value="safe">Aman</option>
+            </select>
+            <select id="filterDepartment" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white font-medium focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="all">Semua Divisi / Proyek</option>
+              <option value="HSE / K3">HSE / K3</option>
+              <option value="Operasional Proyek">Operasional Proyek</option>
+              <option value="Teknik & Maintenance">Teknik & Maintenance</option>
+              <option value="Logistik & Gudang">Logistik & Gudang</option>
+              <option value="HRD & GA">HRD & GA</option>
+              <option value="Keuangan & Admin">Keuangan & Admin</option>
+              <option value="Kontraktor / Mitra">Kontraktor / Mitra</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden lg:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600 uppercase tracking-wider">
+                <th class="py-3.5 px-5">Nama & NIK</th>
+                <th class="py-3.5 px-4">Divisi / Proyek</th>
+                <th class="py-3.5 px-4">Status</th>
+                <th class="py-3.5 px-4">Lokasi & GPS</th>
+                <th class="py-3.5 px-4">Waktu Lapor</th>
+                <th class="py-3.5 px-4">Catatan</th>
+                <th class="py-3.5 px-5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="desktopTableBody" class="divide-y divide-slate-200 text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Cards -->
+        <div id="mobileCardsContainer" class="lg:hidden divide-y divide-slate-200"></div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden py-12 px-4 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="search-x" class="w-6 h-6"></i>
+          </div>
+          <h3 class="text-sm font-bold text-slate-800">Tidak ada data pekerja yang cocok</h3>
+          <p class="text-xs text-slate-500 mt-1">Ubah filter pencarian atau kirim laporan baru melalui formulir di atas.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================= TAB 2: PORTAL LINKTREE ISJSAFETY ================= -->
+    <div id="tab-portal" class="hidden space-y-6">
+      <!-- Intro Card -->
+      <section class="bg-slate-900 text-white rounded-2xl p-6 shadow-md border border-slate-800 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="space-y-1.5">
+          <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 rounded-full">
+            <i data-lucide="link-2" class="w-3.5 h-3.5"></i> Terintegrasi dengan Linktree
+          </span>
+          <h2 class="text-xl sm:text-2xl font-black">Portal Formulir K3 — ISJSAFETY</h2>
+          <p class="text-xs sm:text-sm text-slate-300 max-w-2xl">
+            Pintasan seluruh formulir keselamatan kerja PT Indoserako Sejahtera dari <a href="https://linktr.ee/ISJSAFETY" target="_blank" rel="noopener noreferrer" class="text-amber-400 underline font-semibold">linktr.ee/ISJSAFETY</a>. URL default mengarah ke halaman Linktree utama dan dapat disesuaikan oleh admin di panel pengaturan di bawah.
+          </p>
+        </div>
+        <a href="https://linktr.ee/ISJSAFETY" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition shrink-0">
+          <i data-lucide="external-link" class="w-4 h-4"></i>
+          Buka Linktree Asli
+        </a>
+      </section>
+
+      <!-- Grid Pintasan 8 Formulir ISJSAFETY -->
+      <section>
+        <div id="portalLinksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+      </section>
+
+      <!-- Bagikan & QR Code untuk Linktree -->
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col items-center text-center">
+          <div class="w-10 h-10 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center mb-3">
+            <i data-lucide="qr-code" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900">QR Code & Tautan Portal</h3>
+          <p class="text-xs text-slate-500 mt-1 mb-4">Cetak atau tempel balik tautan aplikasi ini ke halaman Linktree ISJSAFETY.</p>
+          <div class="p-3 bg-white border-2 border-slate-200 rounded-2xl shadow-inner mb-4">
+            <img id="qrCodeImg" src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=https://linktr.ee/ISJSAFETY" alt="QR Code ISJSAFETY" class="w-44 h-44 rounded-lg" onerror="this.src='https://placehold.co/180x180/0f172a/f59e0b?text=QR+ISJSAFETY'" />
+          </div>
+          <div class="w-full space-y-2">
+            <input id="shareUrlInput" type="text" readonly class="w-full text-center text-xs font-mono bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-slate-700" />
+            <button id="copyAppUrlBtn" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              Salin Tautan untuk Linktree
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel Pengaturan Link & WhatsApp Admin -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5 pb-4 border-b border-slate-200">
+            <div class="flex items-center gap-2.5">
+              <div class="p-2 rounded-xl bg-amber-100 text-amber-700">
+                <i data-lucide="sliders" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900">Pengaturan Link & WhatsApp Admin</h3>
+                <p class="text-xs text-slate-500">Tempelkan URL spesifik masing-masing form & nomor WA aktif (disimpan di perangkat ini).</p>
+              </div>
+            </div>
+            <button id="resetLinksBtn" type="button" class="text-xs font-bold text-slate-600 hover:text-red-600 underline self-start sm:self-auto">
+              Kembalikan ke Default Linktree
+            </button>
+          </div>
+
+          <form id="adminLinksForm" class="space-y-4">
+            <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+              <label for="cfgWhatsapp" class="block text-xs font-extrabold text-emerald-900 uppercase tracking-wider mb-1.5">
+                Nomor WhatsApp Admin ISJSAFETY (Format: 628xxxxxxxxxx)
+              </label>
+              <input id="cfgWhatsapp" type="text" placeholder="Contoh: 6281234567890" class="w-full rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+              <p class="text-[11px] text-emerald-700 mt-1">Digunakan untuk tombol "Kirim Laporan ke WhatsApp ISJSAFETY" setelah pekerja melakukan check-in.</p>
+            </div>
+
+            <div id="adminLinkInputsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+            <div class="pt-2 flex justify-end">
+              <button type="submit" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition shadow-md">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                Simpan Pengaturan Portal
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="bg-slate-900 text-slate-300 border-t-4 border-amber-500 py-5 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+      <p class="font-semibold text-white">ISJSAFETY — PT INDOSERAKO SEJAHTERA</p>
+      <p>Portal Resmi: <a href="https://linktr.ee/ISJSAFETY" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:underline font-bold">https://linktr.ee/ISJSAFETY</a> • Darurat Nasional: <span class="text-red-400 font-bold">112</span></p>
+    </div>
+  </footer>
+
+  <script>
+    // ==========================================
+    // KONFIGURASI & CONSTANTS
+    // ==========================================
+    const LINKTREE_URL = 'https://linktr.ee/ISJSAFETY';
+    const STORAGE_WORKERS = 'isjsafety_workers_v2';
+    const STORAGE_BANNER = 'isjsafety_banner_v2';
+    const STORAGE_CONFIG = 'isjsafety_config_v2';
+
+    const DISASTER_PRESETS = {
+      normal: {
+        label: 'SIAGA NORMAL',
+        bgClass: 'bg-emerald-700',
+        pulse: false,
+        defaultMsg: 'Seluruh area kerja dalam kondisi aman terkendali. Tetap patuhi prosedur K3/HSE.'
+      },
+      gempa: {
+        label: 'GEMPA BUMI',
+        bgClass: 'bg-red-700',
+        pulse: true,
+        defaultMsg: 'Lindungi kepala, jauhi kaca & struktur tinggi. Segera evakuasi ke Titik Kumpul (Muster Point) setelah guncangan reda.'
+      },
+      banjir: {
+        label: 'BANJIR',
+        bgClass: 'bg-blue-700',
+        pulse: true,
+        defaultMsg: 'Matikan aliran listrik area terdampak, jauhi genangan beraliran listrik, dan segera laporkan posisi Anda.'
+      },
+      kebakaran: {
+        label: 'KEBAKARAN',
+        bgClass: 'bg-orange-600',
+        pulse: true,
+        defaultMsg: 'Aktifkan alarm kebakaran, gunakan jalur evakuasi terdekat, jangan gunakan lift, dan berkumpul di Muster Point.'
+      },
+      cuaca: {
+        label: 'CUACA EKSTREM',
+        bgClass: 'bg-amber-600',
+        pulse: true,
+        defaultMsg: 'Hentikan sementara pekerjaan di ketinggian & area terbuka. Berlindung di bangunan permanen yang aman.'
+      },
+      evakuasi: {
+        label: 'EVAKUASI AREA PROYEK',
+        bgClass: 'bg-red-600',
+        pulse: true,
+        defaultMsg: 'Segera menuju Titik Kumpul (Muster Point) terdekat dan laporkan kondisi Anda melalui formulir ini.'
+      }
+    };
+
+    const STATUS_META = {
+      safe: { label: 'Aman', badgeClass: 'bg-green-100 text-green-800 border-green-300', priority: 4 },
+      evacuating: { label: 'Evakuasi', badgeClass: 'bg-amber-100 text-amber-800 border-amber-300', priority: 2 },
+      help: { label: 'Butuh Bantuan!', badgeClass: 'bg-red-600 text-white border-red-700 animate-pulse', priority: 1 },
+      unaccounted: { label: 'Belum Melapor', badgeClass: 'bg-slate-200 text-slate-700 border-slate-300', priority: 3 }
+    };
+
+    const PORTAL_ITEMS_META = [
+      { key: 'apd_rusak', title: 'Lapor APD RUSAK', desc: 'Laporkan kerusakan helm, rompi, sepatu safety, atau harness.', icon: 'shield-alert', color: 'bg-red-100 text-red-700' },
+      { key: 'serah_terima_apd', title: 'Serah Terima APD', desc: 'Form pencatatan penerimaan & penggantian APD pekerja.', icon: 'hard-hat', color: 'bg-amber-100 text-amber-700' },
+      { key: 'safe_man_hours', title: 'Form Safe Man Hours', desc: 'Rekapitulasi jam kerja aman harian/bulanan proyek.', icon: 'clock', color: 'bg-emerald-100 text-emerald-700' },
+      { key: 'kembali_alat', title: 'Form Kembali Alat Kerja', desc: 'Formulir pengembalian tools & peralatan kerja ke gudang.', icon: 'wrench', color: 'bg-blue-100 text-blue-700' },
+      { key: 'ijin_pekerjaan', title: 'Form Permintaan Ijin Pekerjaan', desc: 'Permit to Work (PTW) sebelum aktivitas berisiko tinggi.', icon: 'file-signature', color: 'bg-indigo-100 text-indigo-700' },
+      { key: 'list_alat_project', title: 'Form List Alat Kerja di Project', desc: 'Inventaris peralatan & mesin aktif di lokasi proyek.', icon: 'clipboard-list', color: 'bg-slate-200 text-slate-800' },
+      { key: 'checklist_apar', title: 'Form Checklist APAR', desc: 'Inspeksi rutin tekanan, segel, & masa berlaku APAR.', icon: 'flame', color: 'bg-orange-100 text-orange-700' },
+      { key: 'kontak_wa', title: 'Kontak WhatsApp ISJSAFETY', desc: 'Hubungi tim K3/HSE PT Indoserako Sejahtera via WhatsApp.', icon: 'message-circle', color: 'bg-green-100 text-green-700' }
+    ];
+
+    const DEMO_WORKERS = [
+      {
+        id: 'demo-1',
+        name: 'Ahmad Fauzi',
+        nik: 'ISJ-2021-012',
+        department: 'Operasional Proyek',
+        status: 'help',
+        location: 'Area Fabrikasi Timur - Dekat Jalur Crane',
+        lat: -7.257472,
+        lng: 112.752088,
+        note: 'Terdapat percikan api di panel listrik sekunder, butuh tim HSE & APAR segera.',
+        updatedAt: new Date(Date.now() - 3 * 60000).toISOString(),
+        isDemo: true
+      },
+      {
+        id: 'demo-2',
+        name: 'Rina Kurniawati',
+        nik: 'ISJ-2022-007',
+        department: 'HSE / K3',
+        status: 'safe',
+        location: 'Muster Point A (Lapangan Parkir Utama)',
+        lat: -7.256900,
+        lng: 112.751800,
+        note: 'Sudah mendata 14 pekerja di titik kumpul A, kondisi semua aman.',
+        updatedAt: new Date(Date.now() - 5 * 60000).toISOString(),
+        isDemo: true
+      },
+      {
+        id: 'demo-3',
+        name: 'Dedi Prasetyo',
+        nik: 'ISJ-2020-025',
+        department: 'Teknik & Maintenance',
+        status: 'evacuating',
+        location: 'Jalur Evakuasi Hijau - Pintu Barat',
+        lat: null,
+        lng: null,
+        note: 'Sedang bersama 2 teknisi menuju Muster Point B.',
+        updatedAt: new Date(Date.now() - 7 * 60000).toISOString(),
+        isDemo: true
+      },
+      {
+        id: 'demo-4',
+        name: 'Siti Aminah',
+        nik: 'ISJ-2023-031',
+        department: 'HRD & GA',
+        status: 'safe',
+        location: 'Muster Point A (Pos Keamanan Depan)',
+        lat: -7.258100,
+        lng: 112.752900,
+        note: 'Aman, membawa daftar absensi hadir harian.',
+        updatedAt: new Date(Date.now() - 9 * 60000).toISOString(),
+        isDemo: true
+      },
+      {
+        id: 'demo-5',
+        name: 'Joko Susilo',
+        nik: 'ISJ-2019-004',
+        department: 'Logistik & Gudang',
+        status: 'unaccounted',
+        location: '-',
+        lat: null,
+        lng: null,
+        note: 'Belum melapor sejak sirine evakuasi aktif.',
+        updatedAt: null,
+        isDemo: true
+      },
+      {
+        id: 'demo-6',
+        name: 'Bambang Hermanto',
+        nik: 'ISJ-2024-049',
+        department: 'Kontraktor / Mitra',
+        status: 'safe',
+        location: 'Luar Area Proyek - Gerbang Selatan',
+        lat: null,
+        lng: null,
+        note: 'Tim vendor aman seluruhnya (5 orang).',
+        updatedAt: new Date(Date.now() - 11 * 60000).toISOString(),
+        isDemo: true
+      }
+    ];
+
+    // ==========================================
+    // STATE APLIKASI
+    // ==========================================
+    let workers = [];
+    let bannerState = { type: 'evakuasi', message: DISASTER_PRESETS.evakuasi.defaultMsg };
+    let portalConfig = { whatsapp: '', links: {} };
+    let currentGps = { lat: null, lng: null };
+    let lastSubmittedReportText = '';
+    let pendingUpdateId = null;
+    let confirmAction = null;
+
+    // ==========================================
+    // UTILITAS
+    // ==========================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-700 border-emerald-600 text-white',
+        error: 'bg-red-700 border-red-600 text-white',
+        warning: 'bg-amber-600 border-amber-500 text-white',
+        info: 'bg-slate-900 border-slate-700 text-white'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-xl border text-sm font-bold transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3500);
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Teks berhasil disalin ke clipboard!', 'success');
+      } catch {
+        showToast('Gagal menyalin teks secara otomatis.', 'warning');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function formatTimeWIB(iso) {
+      if (!iso) return 'Belum melapor';
+      try {
+        return new Date(iso).toLocaleTimeString('id-ID', {
+          hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta'
+        }) + ' WIB';
+      } catch { return '-'; }
+    }
+
+    function openConfirm(title, message, cb) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalMessage').textContent = message;
+      confirmAction = cb;
+      const m = document.getElementById('confirmModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const m = document.getElementById('confirmModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      confirmAction = null;
+    }
+
+    // ==========================================
+    // JAM REAL-TIME WIB
+    // ==========================================
+    function tickClock() {
+      const now = new Date();
+      document.getElementById('liveClock').textContent = now.toLocaleTimeString('id-ID', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta'
+      }) + ' WIB';
+      document.getElementById('liveDate').textContent = now.toLocaleDateString('id-ID', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta'
+      });
+    }
+
+    // ==========================================
+    // LOCAL STORAGE
+    // ==========================================
+    function loadAll() {
+      try {
+        const w = localStorage.getItem(STORAGE_WORKERS);
+        workers = w ? JSON.parse(w) : structuredClone(DEMO_WORKERS);
+      } catch { workers = structuredClone(DEMO_WORKERS); }
+
+      try {
+        const b = localStorage.getItem(STORAGE_BANNER);
+        if (b) bannerState = JSON.parse(b);
+      } catch {}
+
+      try {
+        const c = localStorage.getItem(STORAGE_CONFIG);
+        if (c) portalConfig = JSON.parse(c);
+      } catch {}
+
+      if (!portalConfig.links) portalConfig.links = {};
+      PORTAL_ITEMS_META.forEach(item => {
+        if (!portalConfig.links[item.key]) portalConfig.links[item.key] = LINKTREE_URL;
+      });
+    }
+
+    function saveWorkers() {
+      localStorage.setItem(STORAGE_WORKERS, JSON.stringify(workers));
+    }
+
+    function saveBanner() {
+      localStorage.setItem(STORAGE_BANNER, JSON.stringify(bannerState));
+    }
+
+    function savePortalConfig() {
+      localStorage.setItem(STORAGE_CONFIG, JSON.stringify(portalConfig));
+    }
+
+    // ==========================================
+    // BANNER DARURAT
+    // ==========================================
+    function renderBanner() {
+      const preset = DISASTER_PRESETS[bannerState.type] || DISASTER_PRESETS.evakuasi;
+      const el = document.getElementById('emergencyBanner');
+      el.className = `${preset.bgClass} text-white transition-colors duration-300`;
+      document.getElementById('activeDisasterLabel').textContent = preset.label;
+      document.getElementById('activeDisasterInstruction').textContent = bannerState.message || preset.defaultMsg;
+      const dot = document.getElementById('bannerPulseDot');
+      dot.style.display = preset.pulse ? 'flex' : 'none';
+    }
+
+    document.getElementById('openBannerModalBtn').addEventListener('click', () => {
+      document.getElementById('adminDisasterType').value = bannerState.type;
+      document.getElementById('adminDisasterMessage').value = bannerState.message;
+      const m = document.getElementById('bannerSettingsModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    });
+
+    document.getElementById('adminDisasterType').addEventListener('change', (e) => {
+      const p = DISASTER_PRESETS[e.target.value];
+      if (p) document.getElementById('adminDisasterMessage').value = p.defaultMsg;
+    });
+
+    const closeBannerModal = () => {
+      const m = document.getElementById('bannerSettingsModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    };
+    document.getElementById('closeBannerModalBtn').addEventListener('click', closeBannerModal);
+    document.getElementById('cancelBannerModalBtn').addEventListener('click', closeBannerModal);
+
+    document.getElementById('saveBannerModalBtn').addEventListener('click', () => {
+      bannerState.type = document.getElementById('adminDisasterType').value;
+      bannerState.message = document.getElementById('adminDisasterMessage').value.trim() || DISASTER_PRESETS[bannerState.type].defaultMsg;
+      saveBanner();
+      renderBanner();
+      closeBannerModal();
+      showToast('Status & pesan banner darurat diperbarui!', 'info');
+    });
+
+    // ==========================================
+    // TABS NAVIGASI
+    // ==========================================
+    document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('.nav-tab-btn').forEach(b => {
+          b.classList.remove('border-amber-400', 'text-amber-400');
+          b.classList.add('border-transparent', 'text-slate-300');
+        });
+        btn.classList.add('border-amber-400', 'text-amber-400');
+        btn.classList.remove('border-transparent', 'text-slate-300');
+
+        document.getElementById('tab-absensi').classList.toggle('hidden', target !== 'absensi');
+        document.getElementById('tab-portal').classList.toggle('hidden', target !== 'portal');
+        lucide.createIcons();
+      });
+    });
+
+    // ==========================================
+    // RENDER STATS & REKAPITULASI
+    // ==========================================
+    function renderStats() {
+      const total = workers.length;
+      const safe = workers.filter(w => w.status === 'safe').length;
+      const help = workers.filter(w => w.status === 'help').length;
+      const evac = workers.filter(w => w.status === 'evacuating').length;
+      const unaccounted = workers.filter(w => w.status === 'unaccounted').length;
+
+      document.getElementById('statSafe').textContent = safe;
+      document.getElementById('statSafePct').textContent = total ? `${Math.round((safe / total) * 100)}%` : '0%';
+      document.getElementById('statHelp').textContent = help;
+      document.getElementById('statEvac').textContent = evac;
+      document.getElementById('statUnaccounted').textContent = unaccounted;
+      document.getElementById('statTotalMini').textContent = total;
+
+      const helpCard = document.getElementById('helpStatCard');
+      if (help > 0) helpCard.classList.add('animate-pulse-danger');
+      else helpCard.classList.remove('animate-pulse-danger');
+
+      const hasDemo = workers.some(w => w.isDemo);
+      document.getElementById('demoBadge').classList.toggle('hidden', !hasDemo);
+    }
+
+    function getFilteredWorkers() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const st = document.getElementById('filterStatus').value;
+      const dept = document.getElementById('filterDepartment').value;
+
+      return workers
+        .filter(w => {
+          const matchQ = !q || w.name.toLowerCase().includes(q) || w.nik.toLowerCase().includes(q) || (w.location || '').toLowerCase().includes(q);
+          const matchSt = st === 'all' || w.status === st;
+          const matchDept = dept === 'all' || w.department === dept;
+          return matchQ && matchSt && matchDept;
+        })
+        .sort((a, b) => {
+          const pa = (STATUS_META[a.status] || { priority: 9 }).priority;
+          const pb = (STATUS_META[b.status] || { priority: 9 }).priority;
+          if (pa !== pb) return pa - pb;
+          return (b.updatedAt ? new Date(b.updatedAt).getTime() : 0) - (a.updatedAt ? new Date(a.updatedAt).getTime() : 0);
+        });
+    }
+
+    function renderWorkers() {
+      const list = getFilteredWorkers();
+      const tbody = document.getElementById('desktopTableBody');
+      const mobile = document.getElementById('mobileCardsContainer');
+      const empty = document.getElementById('emptyState');
+
+      document.getElementById('filteredCount').textContent = list.length;
+      document.getElementById('totalCountText').textContent = workers.length;
+
+      if (list.length === 0) {
+        tbody.innerHTML = '';
+        mobile.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = list.map(w => {
+        const meta = STATUS_META[w.status] || STATUS_META.unaccounted;
+        const hasCoords = w.lat !== null && w.lng !== null && w.lat !== undefined && w.lng !== undefined;
+        const mapLink = hasCoords
+          ? `<a href="https://www.google.com/maps?q=${w.lat},${w.lng}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline mt-0.5"><i data-lucide="map-pin" class="w-3 h-3"></i>Google Maps</a>`
+          : '';
+        const rowBg = w.status === 'help' ? 'bg-red-50/70 hover:bg-red-50' : 'hover:bg-slate-50';
+        const demoTag = w.isDemo ? `<span class="ml-1.5 text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">DEMO</span>` : '';
+
+        return `
+          <tr class="${rowBg} transition">
+            <td class="py-3.5 px-5 align-top">
+              <div class="font-bold text-slate-900">${escapeHtml(w.name)}${demoTag}</div>
+              <div class="text-xs font-mono text-slate-500 mt-0.5">${escapeHtml(w.nik)}</div>
+            </td>
+            <td class="py-3.5 px-4 align-top">
+              <span class="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">${escapeHtml(w.department)}</span>
+            </td>
+            <td class="py-3.5 px-4 align-top">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-full border text-xs font-extrabold whitespace-nowrap ${meta.badgeClass}">${escapeHtml(meta.label)}</span>
+            </td>
+            <td class="py-3.5 px-4 align-top max-w-[230px]">
+              <div class="text-xs text-slate-800 font-medium break-words">${escapeHtml(w.location || '-')}</div>
+              ${mapLink}
+            </td>
+            <td class="py-3.5 px-4 align-top text-xs text-slate-600 font-medium whitespace-nowrap">${formatTimeWIB(w.updatedAt)}</td>
+            <td class="py-3.5 px-4 align-top text-xs text-slate-700 max-w-[220px]">${escapeHtml(w.note || '-')}</td>
+            <td class="py-3.5 px-5 align-top text-right whitespace-nowrap">
+              <button onclick="openUpdateModal('${w.id}')" title="Ubah Status" class="p-2 rounded-lg text-slate-600 hover:text-amber-700 hover:bg-amber-50 transition"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+              <button onclick="deleteWorker('${w.id}')" title="Hapus" class="p-2 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </td>
+          </tr>`;
+      }).join('');
+
+      mobile.innerHTML = list.map(w => {
+        const meta = STATUS_META[w.status] || STATUS_META.unaccounted;
+        const hasCoords = w.lat !== null && w.lng !== null && w.lat !== undefined && w.lng !== undefined;
+        const mapLink = hasCoords
+          ? `<a href="https://www.google.com/maps?q=${w.lat},${w.lng}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i>Maps</a>`
+          : '';
+        const cardBg = w.status === 'help' ? 'bg-red-50/80' : 'bg-white';
+        const demoTag = w.isDemo ? `<span class="ml-1 text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">DEMO</span>` : '';
+
+        return `
+          <div class="p-4 ${cardBg} space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-900 text-sm">${escapeHtml(w.name)}${demoTag}</h3>
+                <p class="text-xs text-slate-500 font-mono">${escapeHtml(w.nik)} • <span class="font-sans font-semibold text-slate-700">${escapeHtml(w.department)}</span></p>
+              </div>
+              <span class="inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-extrabold shrink-0 ${meta.badgeClass}">${escapeHtml(meta.label)}</span>
+            </div>
+            <div class="text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-xl p-2.5 space-y-1">
+              <div class="flex items-start justify-between gap-2">
+                <span class="font-medium text-slate-800">${escapeHtml(w.location || '-')}</span>
+                ${mapLink}
+              </div>
+              ${w.note ? `<p class="text-slate-600 italic">"${escapeHtml(w.note)}"</p>` : ''}
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-medium text-slate-500">${formatTimeWIB(w.updatedAt)}</span>
+              <div class="flex items-center gap-2">
+                <button onclick="openUpdateModal('${w.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-amber-50 text-slate-800 text-xs font-bold flex items-center gap-1"><i data-lucide="edit-3" class="w-3.5 h-3.5"></i>Ubah</button>
+                <button onclick="deleteWorker('${w.id}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-700" aria-label="Hapus"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function refreshAll() {
+      renderStats();
+      renderWorkers();
+    }
+
+    // ==========================================
+    // GPS & FORM CHECK-IN
+    // ==========================================
+    document.getElementById('getGpsBtn').addEventListener('click', () => {
+      const btn = document.getElementById('getGpsBtn');
+      const statusText = document.getElementById('gpsStatusText');
+      const locInput = document.getElementById('locationInput');
+
+      if (!navigator.geolocation) {
+        statusText.textContent = 'Browser tidak mendukung GPS. Ketik lokasi atau nama titik kumpul secara manual.';
+        statusText.className = 'text-xs text-red-600 font-medium mt-1.5';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Mencari...</span>`;
+      lucide.createIcons();
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lng = Number(pos.coords.longitude.toFixed(6));
+          currentGps = { lat, lng };
+          locInput.value = `GPS: ${lat}, ${lng}`;
+          statusText.textContent = `Koordinat didapat (${lat}, ${lng}). Tautan Google Maps siap dilampirkan.`;
+          statusText.className = 'text-xs text-emerald-700 font-bold mt-1.5';
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="crosshair" class="w-4 h-4"></i><span>Deteksi GPS</span>`;
+          lucide.createIcons();
+          showToast('Koordinat GPS berhasil diambil!', 'success');
+        },
+        () => {
+          currentGps = { lat: null, lng: null };
+          statusText.textContent = 'Izin GPS ditolak / sinyal lemah. Silakan ketik lokasi atau nama titik kumpul secara manual.';
+          statusText.className = 'text-xs text-amber-700 font-medium mt-1.5';
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="crosshair" class="w-4 h-4"></i><span>Deteksi GPS</span>`;
+          lucide.createIcons();
+          showToast('Gagal mengambil GPS, gunakan input manual.', 'warning');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    document.getElementById('checkinForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('fullName').value.trim();
+      const nik = document.getElementById('nik').value.trim().toUpperCase();
+      const department = document.getElementById('department').value;
+      const statusRadio = document.querySelector('input[name="safetyStatus"]:checked');
+      const location = document.getElementById('locationInput').value.trim();
+      const note = document.getElementById('noteInput').value.trim();
+
+      if (!statusRadio) {
+        showToast('Pilih status keselamatan Anda terlebih dahulu!', 'warning');
+        return;
+      }
+
+      const status = statusRadio.value;
+      const nowIso = new Date().toISOString();
+      const idx = workers.findIndex(w => w.nik.toUpperCase() === nik);
+
+      const record = {
+        id: idx !== -1 ? workers[idx].id : 'w-' + Date.now(),
+        name, nik, department, status, location,
+        lat: currentGps.lat ?? (idx !== -1 ? workers[idx].lat : null),
+        lng: currentGps.lng ?? (idx !== -1 ? workers[idx].lng : null),
+        note,
+        updatedAt: nowIso,
+        isDemo: false
+      };
+
+      if (idx !== -1) workers[idx] = record;
+      else workers.unshift(record);
+
+      saveWorkers();
+      refreshAll();
+
+      // Siapkan pesan WhatsApp otomatis
+      const statusLabel = (STATUS_META[status] || { label: status }).label.toUpperCase();
+      const disasterLabel = (DISASTER_PRESETS[bannerState.type] || { label: 'DARURAT' }).label;
+      const mapsUrl = (record.lat !== null && record.lng !== null) ? `\nPeta: https://www.google.com/maps?q=${record.lat},${record.lng}` : '';
+      lastSubmittedReportText =
+        `[LAPORAN KESELAMATAN DARURAT - ISJSAFETY]\n` +
+        `PT INDOSERAKO SEJAHTERA\n` +
+        `Kondisi: ${disasterLabel}\n` +
+        `--------------------------------\n` +
+        `Nama: ${name}\n` +
+        `NIK/ID: ${nik}\n` +
+        `Divisi/Proyek: ${department}\n` +
+        `Status: *${statusLabel}*\n` +
+        `Lokasi: ${location}${mapsUrl}\n` +
+        `Catatan: ${note || '-'}\n` +
+        `Waktu: ${formatTimeWIB(nowIso)}`;
+
+      document.getElementById('postSubmitSummary').textContent =
+        `${name} (${nik}) — Status: ${statusLabel}. Gunakan tombol di samping untuk meneruskan laporan ke WhatsApp Admin ISJSAFETY.`;
+      document.getElementById('postSubmitBox').classList.remove('hidden');
+      document.getElementById('postSubmitBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      showToast(`Laporan ${name} berhasil disimpan!`, status === 'help' ? 'error' : 'success');
+      e.target.reset();
+      currentGps = { lat: null, lng: null };
+      document.getElementById('gpsStatusText').textContent = 'Klik Deteksi GPS untuk otomatis menyertakan tautan Google Maps.';
+      document.getElementById('gpsStatusText').className = 'text-xs text-slate-500 mt-1.5';
+    });
+
+    document.getElementById('sendWaBtn').addEventListener('click', () => {
+      const waNumber = (portalConfig.whatsapp || '').replace(/\D/g, '');
+      if (waNumber) {
+        window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(lastSubmittedReportText)}`, '_blank', 'noopener,noreferrer');
+      } else {
+        copyTextFallback(lastSubmittedReportText);
+        showToast('Nomor WA Admin belum diatur di tab Portal. Teks laporan telah disalin!', 'warning');
+      }
+    });
+
+    document.getElementById('copyReportBtn').addEventListener('click', () => {
+      if (lastSubmittedReportText) copyTextFallback(lastSubmittedReportText);
+    });
+
+    // ==========================================
+    // UPDATE, HAPUS, RESET & EXPORT CSV
+    // ==========================================
+    window.openUpdateModal = function (id) {
+      const w = workers.find(x => x.id === id);
+      if (!w) return;
+      pendingUpdateId = id;
+      document.getElementById('updateWorkerInfo').textContent = `${w.name} (${w.nik}) — ${w.department}`;
+      document.getElementById('modalNewStatus').value = w.status;
+      document.getElementById('modalNewLocation').value = w.location === '-' ? '' : w.location;
+      document.getElementById('modalNewNote').value = w.note || '';
+      const m = document.getElementById('updateStatusModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    };
+
+    const closeUpdateModal = () => {
+      const m = document.getElementById('updateStatusModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      pendingUpdateId = null;
+    };
+    document.getElementById('closeUpdateModalBtn').addEventListener('click', closeUpdateModal);
+    document.getElementById('cancelUpdateModalBtn').addEventListener('click', closeUpdateModal);
+
+    document.getElementById('saveUpdateModalBtn').addEventListener('click', () => {
+      const idx = workers.findIndex(w => w.id === pendingUpdateId);
+      if (idx === -1) return;
+      const newStatus = document.getElementById('modalNewStatus').value;
+      workers[idx] = {
+        ...workers[idx],
+        status: newStatus,
+        location: document.getElementById('modalNewLocation').value.trim() || '-',
+        note: document.getElementById('modalNewNote').value.trim(),
+        updatedAt: newStatus === 'unaccounted' ? null : new Date().toISOString()
+      };
+      saveWorkers();
+      refreshAll();
+      closeUpdateModal();
+      showToast('Status pekerja berhasil diperbarui.', 'success');
+    });
+
+    window.deleteWorker = function (id) {
+      const w = workers.find(x => x.id === id);
+      if (!w) return;
+      openConfirm('Hapus Laporan', `Hapus data atas nama ${w.name} (${w.nik})?`, () => {
+        workers = workers.filter(x => x.id !== id);
+        saveWorkers();
+        refreshAll();
+        showToast(`Data ${w.name} dihapus.`, 'info');
+      });
+    };
+
+    document.getElementById('clearAllDataBtn').addEventListener('click', () => {
+      openConfirm('Hapus Semua Data', 'Semua data (termasuk data demo) akan dikosongkan. Lanjutkan?', () => {
+        workers = [];
+        saveWorkers();
+        refreshAll();
+        showToast('Seluruh data berhasil dihapus.', 'info');
+      });
+    });
+
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      openConfirm('Reset Data Demo', 'Kembalikan daftar ke data contoh PT Indoserako Sejahtera?', () => {
+        workers = structuredClone(DEMO_WORKERS);
+        saveWorkers();
+        refreshAll();
+        showToast('Data demo berhasil dipulihkan.', 'info');
+      });
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const headers = ['NIK/ID', 'Nama Pekerja', 'Divisi/Proyek', 'Status', 'Lokasi', 'Latitude', 'Longitude', 'Catatan', 'Waktu Lapor (WIB)', 'Sumber Data'];
+      const rows = workers.map(w => [
+        w.nik, w.name, w.department, (STATUS_META[w.status] || { label: w.status }).label,
+        w.location || '', w.lat ?? '', w.lng ?? '', w.note || '', formatTimeWIB(w.updatedAt), w.isDemo ? 'DEMO' : 'AKTUAL'
+      ]);
+      const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ISJSAFETY_absensi_darurat_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('File CSV siap dipakai tim K3/HSE berhasil diunduh!', 'success');
+    });
+
+    document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      if (typeof confirmAction === 'function') confirmAction();
+      closeConfirm();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', renderWorkers);
+    document.getElementById('filterStatus').addEventListener('change', renderWorkers);
+    document.getElementById('filterDepartment').addEventListener('change', renderWorkers);
+
+    // ==========================================
+    // PORTAL LINKTREE ISJSAFETY & PENGATURAN
+    // ==========================================
+    function renderPortal() {
+      const grid = document.getElementById('portalLinksGrid');
+      const inputs = document.getElementById('adminLinkInputsContainer');
+
+      grid.innerHTML = PORTAL_ITEMS_META.map(item => {
+        let href = portalConfig.links[item.key] || LINKTREE_URL;
+        if (item.key === 'kontak_wa' && portalConfig.whatsapp && (!portalConfig.links[item.key] || portalConfig.links[item.key] === LINKTREE_URL)) {
+          href = `https://wa.me/${portalConfig.whatsapp.replace(/\D/g, '')}`;
+        }
+        const isDefault = href === LINKTREE_URL;
+
+        return `
+          <a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="group bg-white rounded-2xl border border-slate-200 hover:border-amber-500 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="w-11 h-11 rounded-xl ${item.color} flex items-center justify-center">
+                  <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+                </div>
+                <i data-lucide="external-link" class="w-4 h-4 text-slate-400 group-hover:text-amber-600 transition"></i>
+              </div>
+              <div>
+                <h3 class="font-extrabold text-sm text-slate-900 group-hover:text-amber-700 transition">${escapeHtml(item.title)}</h3>
+                <p class="text-xs text-slate-500 mt-1">${escapeHtml(item.desc)}</p>
+              </div>
+            </div>
+            <div class="text-[11px] font-bold ${isDefault ? 'text-slate-400' : 'text-emerald-600'}">
+              ${isDefault ? 'Via Linktree ISJSAFETY' : 'Tautan Khusus Aktif'}
+            </div>
+          </a>`;
+      }).join('');
+
+      document.getElementById('cfgWhatsapp').value = portalConfig.whatsapp || '';
+      inputs.innerHTML = PORTAL_ITEMS_META.map(item => `
+        <div>
+          <label for="cfg_${item.key}" class="block text-xs font-bold text-slate-700 mb-1">${escapeHtml(item.title)}</label>
+          <input id="cfg_${item.key}" type="url" value="${escapeHtml(portalConfig.links[item.key] || LINKTREE_URL)}" placeholder="${LINKTREE_URL}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>`).join('');
+
+      // QR & Share URL
+      const currentUrl = window.location.href.startsWith('http') ? window.location.href : LINKTREE_URL;
+      document.getElementById('shareUrlInput').value = currentUrl;
+      document.getElementById('qrCodeImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(currentUrl)}`;
+
+      lucide.createIcons();
+    }
+
+    document.getElementById('adminLinksForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      portalConfig.whatsapp = document.getElementById('cfgWhatsapp').value.replace(/\D/g, '');
+      PORTAL_ITEMS_META.forEach(item => {
+        const val = document.getElementById(`cfg_${item.key}`).value.trim();
+        portalConfig.links[item.key] = val || LINKTREE_URL;
+      });
+      savePortalConfig();
+      renderPortal();
+      showToast('Pengaturan tautan & WhatsApp Admin berhasil disimpan!', 'success');
+    });
+
+    document.getElementById('resetLinksBtn').addEventListener('click', () => {
+      openConfirm('Reset Pengaturan Link', 'Kembalikan seluruh tautan form ke https://linktr.ee/ISJSAFETY?', () => {
+        portalConfig.whatsapp = '';
+        PORTAL_ITEMS_META.forEach(item => { portalConfig.links[item.key] = LINKTREE_URL; });
+        savePortalConfig();
+        renderPortal();
+        showToast('Seluruh tautan dikembalikan ke default Linktree.', 'info');
+      });
+    });
+
+    document.getElementById('copyAppUrlBtn').addEventListener('click', () => {
+      copyTextFallback(document.getElementById('shareUrlInput').value);
+    });
+
+    // ==========================================
+    // INIT
+    // ==========================================
+    loadAll();
+    tickClock();
+    setInterval(tickClock, 1000);
+    renderBanner();
+    refreshAll();
+    renderPortal();
+    lucide.createIcons();
+  </script>
+</body>
+</html>
